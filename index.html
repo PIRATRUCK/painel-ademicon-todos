@@ -252,6 +252,7 @@
     <input id="buscaInput" type="text" placeholder="nº do grupo ou nome do consorciado" style="flex:1;background:#000;border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:4px;font-size:14px;">
     <label for="consultorFiltro">Consultor:</label>
     <select id="consultorFiltro"><option value="">Todos</option></select>
+    <label style="display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;font-size:14px;"><input type="checkbox" id="soProximas" style="width:16px;height:16px;accent-color:#ffc20e;"> Só próximas de contemplar</label>
     <span class="month-hint" id="buscaHint"></span>
   </div>
 
@@ -10820,6 +10821,23 @@ function chaveDoGrupo(grupo){
 const bucketsContainer = document.getElementById('buckets');
 const container = document.getElementById('groups');
 
+// Conta quantas cotas do grupo estão "próximas de contemplar" (±150 do 1º sorteado, e não contempladas)
+function qtdProximasDoGrupo(grupo){
+  const chave = chaveDoGrupo(grupo);
+  const gd = getDraws()[chave] || ['','','','',''];
+  const nums = gd.map(v=> v===''||v===null||v===undefined ? null : Number(v)).filter(v=>v!==null && !isNaN(v));
+  const first = nums.length ? nums[0] : null;
+  if(first===null) return 0;
+  const outros = nums.slice(1);
+  let cnt = 0;
+  grouped.get(grupo).forEach(r=>{
+    const cotaNum = Number(r.cota);
+    const isContemplada = cotaNum===first || outros.includes(cotaNum);
+    if(!isContemplada && Math.abs(cotaNum-first) <= 150) cnt++;
+  });
+  return cnt;
+}
+
 function render(){
   bucketsContainer.innerHTML = '';
   container.innerHTML = '';
@@ -10846,7 +10864,11 @@ function render(){
   if(consultor){
     sortedGroups = sortedGroups.filter(g=> grouped.get(g).some(r=>r.comissionado===consultor));
   }
-  document.getElementById('buscaHint').textContent = (termo||consultor) ? (sortedGroups.length+' grupo(s) encontrado(s)') : '';
+  const soProximas = document.getElementById('soProximas').checked;
+  if(soProximas){
+    sortedGroups = sortedGroups.filter(g=> qtdProximasDoGrupo(g) > 0);
+  }
+  document.getElementById('buscaHint').textContent = (termo||consultor||soProximas) ? (sortedGroups.length+' grupo(s) encontrado(s)') : '';
 
   // ===== Resultado do sorteio por classe (bucket) =====
   const gruposPorChave = new Map();
@@ -10917,12 +10939,13 @@ function render(){
     const outros = nums.slice(1);
 
     rows.forEach(r=>{
-      totCotas++;
       const cotaNum = Number(r.cota);
       const isPrimeiro = first !== null && cotaNum === first;
       const isOutro = !isPrimeiro && outros.includes(cotaNum);
       const isContemplada = isPrimeiro || isOutro;
       const isProxima = !isContemplada && first !== null && Math.abs(cotaNum - first) <= 150;
+      if(soProximas && !isProxima) return;
+      totCotas++;
       if(isContemplada) totContempladas++;
       if(isProxima) totProximas++;
 
@@ -11058,6 +11081,7 @@ const consultorSelect = document.getElementById('consultorFiltro');
   consultorSelect.appendChild(opt);
 });
 consultorSelect.addEventListener('change', ()=>{ render(); });
+document.getElementById('soProximas').addEventListener('change', ()=>{ render(); });
 </script>
 </body>
 </html>
