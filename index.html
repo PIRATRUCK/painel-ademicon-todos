@@ -12564,6 +12564,7 @@ function render(){
       const isOutro = !isPrimeiro && outros.includes(cotaNum);
       const isContemplada = isPrimeiro || isOutro;
       const isProxima = !isContemplada && first !== null && Math.abs(cotaNum - first) <= 150;
+      if(consultor && r.comissionado !== consultor) return;
       if(soProximas && !isProxima) return;
       totCotas++;
       if(isContemplada) totContempladas++;
