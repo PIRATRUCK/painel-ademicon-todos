@@ -256,6 +256,11 @@
       <div id="consultorMenu" style="display:none;position:absolute;top:110%;left:0;z-index:60;background:#0d0d0d;border:1px solid var(--border);border-radius:6px;max-height:300px;overflow:auto;min-width:300px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.5);"></div>
     </div>
     <label style="display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;font-size:14px;"><input type="checkbox" id="soProximas" style="width:16px;height:16px;accent-color:#ffc20e;"> Só próximas de contemplar</label>
+    <span id="pagFiltroWrap" style="display:inline-flex;border:1px solid var(--border);border-radius:4px;overflow:hidden;">
+      <button type="button" class="pagf-btn" data-pag="todos" style="background:#ffc20e;color:#000;border:none;padding:7px 10px;font-size:13px;cursor:pointer;">Todos</button>
+      <button type="button" class="pagf-btn" data-pag="emdia" style="background:#000;color:var(--text);border:none;border-left:1px solid var(--border);padding:7px 10px;font-size:13px;cursor:pointer;">🟢 Em dia</button>
+      <button type="button" class="pagf-btn" data-pag="atraso" style="background:#000;color:var(--text);border:none;border-left:1px solid var(--border);padding:7px 10px;font-size:13px;cursor:pointer;">🔴 Em atraso</button>
+    </span>
     <span class="month-hint" id="buscaHint"></span>
   </div>
 
@@ -12491,7 +12496,10 @@ function render(){
   if(soProximas){
     sortedGroups = sortedGroups.filter(g=> qtdProximasDoGrupo(g) > 0);
   }
-  document.getElementById('buscaHint').textContent = (termo||consSel.size||soProximas) ? (sortedGroups.length+' grupo(s) encontrado(s)') : '';
+  if(pagFiltro !== 'todos'){
+    sortedGroups = sortedGroups.filter(g=> grouped.get(g).some(r=> pagFiltro==='emdia' ? (r.atraso||0)===0 : (r.atraso||0)>0 ));
+  }
+  document.getElementById('buscaHint').textContent = (termo||consSel.size||soProximas||pagFiltro!=='todos') ? (sortedGroups.length+' grupo(s) encontrado(s)') : '';
 
   // ===== Resultado do sorteio por classe (bucket) =====
   const gruposPorChave = new Map();
@@ -12568,6 +12576,8 @@ function render(){
       const isContemplada = isPrimeiro || isOutro;
       const isProxima = !isContemplada && first !== null && Math.abs(cotaNum - first) <= 150;
       if(consSel.size && !consSel.has(r.comissionado)) return;
+      if(pagFiltro==='emdia' && (r.atraso||0)>0) return;
+      if(pagFiltro==='atraso' && (r.atraso||0)===0) return;
       if(soProximas && !isProxima) return;
       totCotas++;
       if(isContemplada) totContempladas++;
@@ -12731,6 +12741,18 @@ buildConsultorMenu(); updateConsultorBtn();
 consultorBtn.addEventListener('click', e=>{ e.stopPropagation(); consultorMenu.style.display = (consultorMenu.style.display==='none'?'block':'none'); });
 document.addEventListener('click', e=>{ if(!document.getElementById('consultorWrap').contains(e.target)) consultorMenu.style.display='none'; });
 document.getElementById('soProximas').addEventListener('change', ()=>{ render(); });
+let pagFiltro = 'todos';
+document.querySelectorAll('.pagf-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    pagFiltro = b.dataset.pag;
+    document.querySelectorAll('.pagf-btn').forEach(x=>{
+      const on = x.dataset.pag===pagFiltro;
+      x.style.background = on ? '#ffc20e' : '#000';
+      x.style.color = on ? '#000' : 'var(--text)';
+    });
+    render();
+  });
+});
 </script>
 </body>
 </html>
