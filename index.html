@@ -250,8 +250,11 @@
   <div class="month-row">
     <label for="buscaInput">Buscar:</label>
     <input id="buscaInput" type="text" placeholder="nº do grupo ou nome do consorciado" style="flex:1;background:#000;border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:4px;font-size:14px;">
-    <label for="consultorFiltro">Consultor:</label>
-    <select id="consultorFiltro"><option value="">Todos</option></select>
+    <label>Consultores:</label>
+    <div id="consultorWrap" style="position:relative;">
+      <button type="button" id="consultorBtn" style="background:#000;border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:4px;font-size:14px;cursor:pointer;white-space:nowrap;">Todos ▾</button>
+      <div id="consultorMenu" style="display:none;position:absolute;top:110%;left:0;z-index:60;background:#0d0d0d;border:1px solid var(--border);border-radius:6px;max-height:300px;overflow:auto;min-width:300px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.5);"></div>
+    </div>
     <label style="display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;font-size:14px;"><input type="checkbox" id="soProximas" style="width:16px;height:16px;accent-color:#ffc20e;"> Só próximas de contemplar</label>
     <span class="month-hint" id="buscaHint"></span>
   </div>
@@ -12473,7 +12476,7 @@ function render(){
   let totContempladas = 0, totProximas = 0, totCotas = 0;
 
   const termo = (document.getElementById('buscaInput').value || '').trim().toLowerCase();
-  const consultor = document.getElementById('consultorFiltro').value;
+  const consSel = consultoresSel;
   let sortedGroups = [...grouped.keys()].filter(g=>tipoDoGrupo(g)===activeTab).sort();
   if(termo){
     sortedGroups = sortedGroups.filter(g=>{
@@ -12481,14 +12484,14 @@ function render(){
       return grouped.get(g).some(r=>r.consorciado.toLowerCase().includes(termo) || r.comissionado.toLowerCase().includes(termo));
     });
   }
-  if(consultor){
-    sortedGroups = sortedGroups.filter(g=> grouped.get(g).some(r=>r.comissionado===consultor));
+  if(consSel.size){
+    sortedGroups = sortedGroups.filter(g=> grouped.get(g).some(r=>consSel.has(r.comissionado)));
   }
   const soProximas = document.getElementById('soProximas').checked;
   if(soProximas){
     sortedGroups = sortedGroups.filter(g=> qtdProximasDoGrupo(g) > 0);
   }
-  document.getElementById('buscaHint').textContent = (termo||consultor||soProximas) ? (sortedGroups.length+' grupo(s) encontrado(s)') : '';
+  document.getElementById('buscaHint').textContent = (termo||consSel.size||soProximas) ? (sortedGroups.length+' grupo(s) encontrado(s)') : '';
 
   // ===== Resultado do sorteio por classe (bucket) =====
   const gruposPorChave = new Map();
@@ -12564,7 +12567,7 @@ function render(){
       const isOutro = !isPrimeiro && outros.includes(cotaNum);
       const isContemplada = isPrimeiro || isOutro;
       const isProxima = !isContemplada && first !== null && Math.abs(cotaNum - first) <= 150;
-      if(consultor && r.comissionado !== consultor) return;
+      if(consSel.size && !consSel.has(r.comissionado)) return;
       if(soProximas && !isProxima) return;
       totCotas++;
       if(isContemplada) totContempladas++;
@@ -12700,14 +12703,33 @@ mesInput.addEventListener('change', ()=>{
 });
 document.getElementById('buscaInput').addEventListener('input', ()=>{ render(); });
 
-const consultorSelect = document.getElementById('consultorFiltro');
-[...new Set(DATA.map(d=>d.comissionado))].filter(Boolean).sort().forEach(c=>{
-  const opt = document.createElement('option');
-  opt.value = c;
-  opt.textContent = c;
-  consultorSelect.appendChild(opt);
-});
-consultorSelect.addEventListener('change', ()=>{ render(); });
+let consultoresSel = new Set();
+const consultorBtn = document.getElementById('consultorBtn');
+const consultorMenu = document.getElementById('consultorMenu');
+const CONSULTORES = [...new Set(DATA.map(d=>d.comissionado))].filter(Boolean).sort();
+function updateConsultorBtn(){
+  consultorBtn.textContent = (consultoresSel.size===0 ? 'Todos' : consultoresSel.size+' selecionado(s)') + ' ▾';
+}
+function buildConsultorMenu(){
+  consultorMenu.innerHTML = '';
+  const clear = document.createElement('div');
+  clear.style.cssText = 'padding:5px 6px;cursor:pointer;color:#ffc20e;font-size:13px;border-bottom:1px solid var(--border);margin-bottom:4px;';
+  clear.textContent = '✕ Limpar seleção (todos)';
+  clear.addEventListener('click', ()=>{ consultoresSel.clear(); buildConsultorMenu(); updateConsultorBtn(); render(); });
+  consultorMenu.appendChild(clear);
+  CONSULTORES.forEach(c=>{
+    const lab = document.createElement('label');
+    lab.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 6px;cursor:pointer;font-size:13px;';
+    const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=consultoresSel.has(c);
+    cb.style.cssText = 'width:15px;height:15px;accent-color:#ffc20e;flex:none;';
+    cb.addEventListener('change', ()=>{ if(cb.checked) consultoresSel.add(c); else consultoresSel.delete(c); updateConsultorBtn(); render(); });
+    const sp = document.createElement('span'); sp.textContent = c;
+    lab.appendChild(cb); lab.appendChild(sp); consultorMenu.appendChild(lab);
+  });
+}
+buildConsultorMenu(); updateConsultorBtn();
+consultorBtn.addEventListener('click', e=>{ e.stopPropagation(); consultorMenu.style.display = (consultorMenu.style.display==='none'?'block':'none'); });
+document.addEventListener('click', e=>{ if(!document.getElementById('consultorWrap').contains(e.target)) consultorMenu.style.display='none'; });
 document.getElementById('soProximas').addEventListener('change', ()=>{ render(); });
 </script>
 </body>
